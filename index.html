@@ -3,22 +3,21 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Quiz Platform (Multiple Subjects)</title>
+  <title>DoExam66</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <main class="container">
     <header class="site-header">
       <div class="brand">
-        <div class="logo">Q</div>
+        <div class="logo">D</div>
         <div>
-          <h1>Quiz Platform</h1>
-          <p class="subtitle">เลือกวิชาเพื่อเริ่มทำข้อสอบ — ชุดละ 15 ข้อ · เวลา 15 นาที</p>
+          <h1>DoExam66</h1>
+          <p class="subtitle">เลือกวิชาเพื่อเริ่มทำข้อสอบ</p>
         </div>
       </div>
     </header>
 
-    <!-- หน้าแรก: แสดงเฉพาะส่วนนี้ตอนเริ่มต้น -->
     <section id="subject-selection" class="card">
       <h2 class="section-title">เลือกวิชา</h2>
       <div id="subjects" class="subjects-grid"></div>
@@ -32,7 +31,6 @@
       </div>
     </section>
 
-    <!-- โซนข้อสอบทั้งหมด เริ่มต้นถูกซ่อน -->
     <section id="quiz-area" class="card hidden" aria-hidden="true">
       <div class="top-row">
         <div id="quiz-meta">
@@ -42,7 +40,9 @@
         <div id="timer" class="timer">15:00</div>
       </div>
 
-      <!-- Question display -->
+      <!-- navigation bar for quick jump -->
+      <div id="question-nav" class="question-nav hidden" aria-hidden="true"></div>
+
       <div id="question-panel" class="question-panel hidden">
         <div id="question-box" class="question-box">
           <p id="question-text"></p>

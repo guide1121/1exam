@@ -34,6 +34,15 @@ body{
 .subject-card .select-subject{margin-top:6px;padding:8px 10px;border-radius:10px;background:linear-gradient(90deg,var(--primary-600),var(--primary-400));color:#fff;border:none;cursor:pointer;font-weight:600}
 .top-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .timer{font-weight:700;padding:8px 12px;border-radius:10px;border:1px solid var(--neutral);background:linear-gradient(180deg,#fff,#f2fffb);color:var(--primary-600)}
+/* navigation strip */
+.question-nav{
+  display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;padding:8px;background:linear-gradient(180deg,#f8fffd,#ffffff);border-radius:10px;border:1px solid rgba(2,6,23,0.03)
+}
+.qbtn{
+  width:40px;height:40px;border-radius:8px;border:1px solid rgba(3,10,10,0.06);background:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:600;color:#064646;
+}
+.qbtn.current{box-shadow:0 6px 18px rgba(5,80,78,0.06);background:linear-gradient(90deg,var(--primary-400),var(--primary-600));color:#fff}
+.qbtn.answered{background:linear-gradient(90deg,#ecfdf5,#bbf7d0);border-color:rgba(16,185,129,0.2);color:#064646}
 .question-box{margin-top:12px;padding:12px;border-radius:10px;border:1px dashed rgba(11,99,214,0.06);background:linear-gradient(180deg,#fff,#f7fffc)}
 .question-box p{font-weight:700;margin:0}
 .answers-list{list-style:none;padding:0;margin:10px 0;display:grid;gap:10px}
@@ -52,9 +61,7 @@ body{
 .result-item{padding:10px;border-radius:10px;border:1px solid rgba(11,99,214,0.04);margin-bottom:10px;background:#fff}
 .card.quiet{background:linear-gradient(180deg,#fbffff,#f5fffe);padding:12px}
 .muted{text-align:center;color:var(--muted);margin-top:8px}
-/* ensure hidden enforced */
 .hidden { display: none !important; }
-/* responsive */
 @media (max-width:900px){ .container{padding:12px} .subjects-grid{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))} .top-row{flex-direction:row;gap:10px} }
 @media (max-width:560px){
   .brand{flex-direction:row;gap:10px}
@@ -66,4 +73,6 @@ body{
   .control-btn{width:100%}
   .answers-list{gap:8px}
   .answer{padding:12px;font-size:0.98rem}
+  .question-nav{gap:6px}
+  .qbtn{width:36px;height:36px}
 }

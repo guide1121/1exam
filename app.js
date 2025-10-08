@@ -1,23 +1,18 @@
-// app.js - updated
-// - Question pool expanded to 50 questions
-// - Each test uses 15 questions
-// - Timer 15 minutes
-// - No setup page; choosing subject starts test immediately
-// - All panels hidden at initial load (only subject cards shown)
+// app.js - เวอร์ชันแก้ไขสมบูรณ์
+// - หน้าแรกแสดงเฉพาะ subject cards
+// - แต่ละชุดเป็น 15 ข้อ, เวลา 15 นาที
+// - Navigation ข้ามข้อได้, immediate feedback, บันทึกผลลง localStorage
 
-/* ---------- config ---------- */
+/* ========== ค่าคงที่และข้อมูล ========== */
 const NUM_QUESTIONS_PER_TEST = 15;
-const DEFAULT_TIME_SECONDS = 15 * 60; // 15 minutes
+const DEFAULT_TIME_SECONDS = 15 * 60; // 15 นาที
 const STORAGE_KEY = 'quiz_platform_results_v1';
 
-/* ---------- subjects ---------- */
 const SUBJECTS = {
   javascript: { key: "javascript", title: "JavaScript", description: "JavaScript (Basics, Control, OOP, DOM, Array, Types)" }
 };
 
-/* ---------- question pool (50 items) ----------
-  Each item: id, text, choices[], correctIndex, explanation, topic, weight, subject
------------------------------------------------ */
+// Question pool (50 ข้อ ตัวอย่าง) - ขยายเติมได้
 const QUESTION_POOL = [
   { id:"q01", text:"const a = 1; a = 2; จะเกิดอะไร", choices:["ไม่มีอะไร","เกิด TypeError/ไม่อนุญาต","a เปลี่ยนเป็น 2","a เป็น undefined"], correctIndex:1, explanation:"const ไม่อนุญาตให้ reassign", topic:"Variables", weight:3, subject:"javascript"},
   { id:"q02", text:"let vs var ข้อใดถูกต้อง", choices:["let มี block scope, var ไม่มี","var มี block scope, let ไม่มี","ทั้งเหมือนกัน","ทั้งไม่ถูก"], correctIndex:0, explanation:"let เป็น block-scoped; var ผูก function/global", topic:"Variables", weight:2, subject:"javascript"},
@@ -65,13 +60,13 @@ const QUESTION_POOL = [
   { id:"q44", text:"Error handling ใน async/await ใช้คำสั่งใด", choices:["try...catch","then...catch","if...else","throw only"], correctIndex:0, explanation:"ใช้ try...catch ครอบ await เพื่อจับ error", topic:"Async", weight:1, subject:"javascript"},
   { id:"q45", text:"Symbol คืออะไร", choices:["primitive unique identifier","array type","object method","function"], correctIndex:0, explanation:"Symbol เป็น primitive ที่ unique", topic:"Types", weight:1, subject:"javascript"},
   { id:"q46", text:"WeakMap ต่างจาก Map อย่างไร", choices:["key ไม่ prevent garbage collection","key เป็น string เสมอ","value immutable","ไม่มีความต่าง"], correctIndex:0, explanation:"WeakMap เก็บ weak ref เป็น key ช่วย GC", topic:"Data", weight:1, subject:"javascript"},
-  { id:"q47", text:"การ clone object แบบ shallow ใช้วิธีใด", choices:["JSON.parse(JSON.stringify(obj))","Object.assign({}, obj)","ทั้งสอง","ไม่มีวิธี"], correctIndex:2, explanation:"ทั้งสองทำ shallow copy (แต่ JSON ปรับแต่งได้จำกัด)", topic:"Object", weight:1, subject:"javascript"},
+  { id:"q47", text:"การ clone object แบบ shallow ใช้วิธีใด", choices:["JSON.parse(JSON.stringify(obj))","Object.assign({}, obj)","ทั้งสอง","ไม่มีวิธี"], correctIndex:2, explanation:"ทั้งสองใช้ทำ shallow copy (แต่ JSON มีข้อจำกัด)", topic:"Object", weight:1, subject:"javascript"},
   { id:"q48", text:"Event.preventDefault() ทำอะไร", choices:["ป้องกันพฤติกรรม default ของ event","หยุด propagation","remove event","bind event"], correctIndex:0, explanation:"ป้องกัน behavior เริ่มต้น เช่น submit form", topic:"DOM", weight:1, subject:"javascript"},
-  { id:"q49", text:"การใช้ localStorage.getItem('k') คืนค่าอะไรถ้าไม่มี key", choices:["null","undefined","''","Error"], correctIndex:0, explanation:"จะคืน null หากไม่มี key", topic:"Web API", weight:1, subject:"javascript"},
-  { id:"q50", text:"Which is correct to check array type?", choices:["typeof arr === 'array'","Array.isArray(arr)","arr instanceof Array only","arr.constructor === 'Array'"], correctIndex:1, explanation:"Array.isArray(arr) เป็นวิธีมาตรฐาน", topic:"Array", weight:2, subject:"javascript"}
+  { id:"q49", text:"localStorage.getItem('k') คืนค่าอะไรถ้าไม่มี key", choices:["null","undefined","''","Error"], correctIndex:0, explanation:"จะคืน null หากไม่มี key", topic:"Web API", weight:1, subject:"javascript"},
+  { id:"q50", text:"วิธีเช็กว่าเป็น array ใช้อะไร", choices:["typeof arr === 'array'","Array.isArray(arr)","arr instanceof Array only","arr.constructor === 'Array'"], correctIndex:1, explanation:"Array.isArray(arr) เป็นวิธีมาตรฐาน", topic:"Array", weight:2, subject:"javascript"}
 ];
 
-/* ---------- runtime state ---------- */
+/* ========== runtime state & refs ========== */
 let state = {
   subjectKey: null,
   quizQuestions: [],
@@ -81,34 +76,38 @@ let state = {
   timerInterval: null
 };
 
-/* ---------- cached DOM refs ---------- */
-let refs = {};
+let refs = {}; // cached DOM refs
 
-/* ---------- utilities ---------- */
+/* ========== helpers ========== */
 function shuffleArray(arr){ const a = arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
 function weightedSample(pool, n, subjectKey){
   const candidates = pool.filter(q=>q.subject===subjectKey);
   if(candidates.length <= n) return shuffleArray(candidates);
-  const bucket=[];
+  const bucket = [];
   candidates.forEach(q=>{ const w=Math.max(1, Math.floor(q.weight||1)); for(let i=0;i<w;i++) bucket.push(q); });
-  const picked=new Set(), result=[];
-  while(result.length<n && bucket.length){
-    const idx=Math.floor(Math.random()*bucket.length);
-    const q=bucket[idx];
+  const picked = new Set();
+  const result = [];
+  while(result.length < n && bucket.length){
+    const idx = Math.floor(Math.random()*bucket.length);
+    const q = bucket[idx];
     if(!picked.has(q.id)){ picked.add(q.id); result.push(q); }
-    for(let i=bucket.length-1;i>=0;i--){ if(bucket[i].id===q.id) bucket.splice(i,1); }
+    for(let i=bucket.length-1;i>=0;i--){ if(bucket[i].id === q.id) bucket.splice(i,1); }
   }
-  if(result.length<n){ const remaining=candidates.filter(c=>!picked.has(c.id)); result.push(...shuffleArray(remaining).slice(0,n-result.length)); }
+  if(result.length < n){
+    const remaining = candidates.filter(c=>!picked.has(c.id));
+    result.push(...shuffleArray(remaining).slice(0, n - result.length));
+  }
   return result;
 }
+
 function formatTime(sec){ const m=Math.floor(sec/60).toString().padStart(2,'0'); const s=(sec%60).toString().padStart(2,'0'); return `${m}:${s}`; }
 
-/* ---------- persistence ---------- */
-function saveResult(record){ const all=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]'); all.unshift(record); localStorage.setItem(STORAGE_KEY, JSON.stringify(all.slice(0,50))); }
-function loadResults(){ return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]'); }
+function saveResult(record){ const all = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); all.unshift(record); localStorage.setItem(STORAGE_KEY, JSON.stringify(all.slice(0,50))); }
+function loadResults(){ return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
 
-/* ---------- initialization on DOMContentLoaded ---------- */
-document.addEventListener('DOMContentLoaded', ()=> {
+/* ========== DOMContentLoaded: cache refs, hide panels, init UI ========== */
+document.addEventListener('DOMContentLoaded', () => {
   refs = {
     subjectsContainer: document.getElementById('subjects'),
     historyList: document.getElementById('history-list'),
@@ -117,6 +116,7 @@ document.addEventListener('DOMContentLoaded', ()=> {
     quizArea: document.getElementById('quiz-area'),
     quizTitle: document.getElementById('quiz-title'),
     timerEl: document.getElementById('timer'),
+    questionNav: document.getElementById('question-nav'),
     questionPanel: document.getElementById('question-panel'),
     currentEl: document.getElementById('current'),
     totalEl: document.getElementById('total'),
@@ -134,10 +134,11 @@ document.addEventListener('DOMContentLoaded', ()=> {
     backHomeBtn: document.getElementById('back-home-btn')
   };
 
-  // ensure initial UI shows only subject selection
+  // hide all interactive panels on load (only subject cards show)
   if(refs.quizArea) refs.quizArea.classList.add('hidden');
   if(refs.questionPanel) refs.questionPanel.classList.add('hidden');
   if(refs.resultArea) refs.resultArea.classList.add('hidden');
+  if(refs.questionNav) refs.questionNav.classList.add('hidden');
   if(refs.timerEl) refs.timerEl.textContent = formatTime(DEFAULT_TIME_SECONDS);
 
   initSubjectsUI();
@@ -145,59 +146,164 @@ document.addEventListener('DOMContentLoaded', ()=> {
   wireHandlers();
 });
 
-/* ---------- render subject cards ---------- */
+/* ========== UI: subjects & history ========== */
 function initSubjectsUI(){
   refs.subjectsContainer.innerHTML = '';
   Object.values(SUBJECTS).forEach(s => {
     const poolCount = QUESTION_POOL.filter(q=>q.subject===s.key).length;
-    const card = document.createElement('div'); card.className='subject-card';
-    card.innerHTML = `<h3>${s.title}</h3>
+    const card = document.createElement('div');
+    card.className = 'subject-card';
+    card.innerHTML = `
+      <h3>${s.title}</h3>
       <div class="subject-meta">${s.description}</div>
       <div class="subject-meta">คำถามใน pool: ${poolCount}</div>
       <div class="subject-meta">ชุดละ ${NUM_QUESTIONS_PER_TEST} ข้อ · เวลา: 15 นาที</div>
-      <div style="margin-top:8px"><button class="select-subject control-btn" data-key="${s.key}">เริ่มข้อสอบ</button></div>`;
+      <div style="margin-top:8px"><button class="start-subject control-btn" data-key="${s.key}">เริ่มข้อสอบ</button></div>
+    `;
     refs.subjectsContainer.appendChild(card);
   });
-  refs.subjectsContainer.querySelectorAll('.select-subject').forEach(btn=>{
-    btn.addEventListener('click', ()=> startTestForSubject(btn.dataset.key) );
+
+  refs.subjectsContainer.querySelectorAll('.start-subject').forEach(btn=>{
+    btn.addEventListener('click', ()=> startTestForSubject(btn.dataset.key));
   });
 }
 
-/* ---------- history ---------- */
 function renderHistory(){
   const all = loadResults();
   refs.historyList.innerHTML = '';
-  if(all.length===0){ refs.historyList.innerHTML = '<li>ยังไม่มีผลการทำข้อสอบ</li>'; return; }
-  all.slice(0,10).forEach(r=>{ const li=document.createElement('li'); const time=new Date(r.timestamp).toLocaleString(); li.innerHTML=`<strong>${SUBJECTS[r.subject].title}</strong> — ${r.correct}/${r.total} (${r.percent}%) <span class="muted">[${time}]</span>`; refs.historyList.appendChild(li); });
+  if(all.length === 0){ refs.historyList.innerHTML = '<li>ยังไม่มีผลการทำข้อสอบ</li>'; return; }
+  all.slice(0,10).forEach(r => {
+    const li = document.createElement('li');
+    const time = new Date(r.timestamp).toLocaleString();
+    li.innerHTML = `<strong>${SUBJECTS[r.subject].title}</strong> — ${r.correct}/${r.total} (${r.percent}%) <span class="muted">[${time}]</span>`;
+    refs.historyList.appendChild(li);
+  });
 }
 
-/* ---------- start test (no setup) ---------- */
+/* ========== Start test (no setup) ========== */
 function startTestForSubject(subjectKey){
   state.subjectKey = subjectKey;
-  // build quiz
   const selected = weightedSample(QUESTION_POOL, NUM_QUESTIONS_PER_TEST, subjectKey);
-  state.quizQuestions = selected.map(q=>({ ...q }));
+  state.quizQuestions = selected.map(q=> ({ ...q }));
   state.currentIndex = 0;
   state.timerSeconds = DEFAULT_TIME_SECONDS;
   state.answersState = state.quizQuestions.map(q=>{
-    const base = q.choices.map((c,i)=>({text:c, originalIndex:i}));
+    const base = q.choices.map((c,i)=>({ text:c, originalIndex:i }));
     const shuffled = shuffleArray(base);
-    const correctShuffled = shuffled.findIndex(s=>s.originalIndex===q.correctIndex);
-    return { chosenIndex:null, correctIndex:correctShuffled, shuffledChoices:shuffled.map(s=>s.text), locked:false };
+    const correctShuffled = shuffled.findIndex(s => s.originalIndex === q.correctIndex);
+    return { chosenIndex: null, correctIndex: correctShuffled, shuffledChoices: shuffled.map(s=>s.text), locked: false };
   });
 
-  // show quiz area and question panel, hide start area
+  // show quiz UI
   refs.startArea.classList.add('hidden');
   refs.quizArea.classList.remove('hidden');
   refs.questionPanel.classList.remove('hidden');
   refs.resultArea.classList.add('hidden');
+  if(refs.questionNav) refs.questionNav.classList.remove('hidden');
   refs.timerEl.textContent = formatTime(state.timerSeconds);
 
+  renderQuestionNav();
   renderQuestion();
   startTimer();
 }
 
-/* ---------- timer ---------- */
+/* ========== Navigation render/update ========== */
+function renderQuestionNav(){
+  if(!refs.questionNav) return;
+  refs.questionNav.innerHTML = '';
+  refs.questionNav.classList.remove('hidden');
+  state.quizQuestions.forEach((q, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'qbtn';
+    btn.textContent = (i+1);
+    btn.dataset.index = i;
+    btn.addEventListener('click', ()=> {
+      state.currentIndex = i;
+      renderQuestion();
+    });
+    refs.questionNav.appendChild(btn);
+  });
+  updateNavState();
+}
+
+function updateNavState(){
+  if(!refs.questionNav) return;
+  const btns = refs.questionNav.querySelectorAll('.qbtn');
+  btns.forEach(b => {
+    const idx = parseInt(b.dataset.index, 10);
+    b.classList.remove('current','answered');
+    if(idx === state.currentIndex) b.classList.add('current');
+    if(state.answersState[idx] && state.answersState[idx].locked) b.classList.add('answered');
+  });
+}
+
+/* ========== Render question ========== */
+function renderQuestion(){
+  const q = state.quizQuestions[state.currentIndex];
+  const s = state.answersState[state.currentIndex];
+  refs.quizTitle.textContent = SUBJECTS[state.subjectKey].title;
+  refs.currentEl.textContent = state.currentIndex + 1;
+  refs.totalEl.textContent = state.quizQuestions.length;
+  refs.qTextEl.textContent = `${state.currentIndex+1}. ${q.text}`;
+  refs.answersListEl.innerHTML = '';
+  refs.explanationEl.classList.add('hidden'); refs.explanationEl.textContent='';
+
+  s.shuffledChoices.forEach((choice, idx) => {
+    const li = document.createElement('li');
+    const label = document.createElement('label');
+    label.className = 'answer';
+    label.dataset.index = idx;
+    label.innerHTML = `<span class="label">${choice}</span>`;
+    if(s.locked){
+      if(idx === s.correctIndex) label.classList.add('correct');
+      if(s.chosenIndex === idx && idx !== s.correctIndex) label.classList.add('wrong');
+      if(idx !== s.correctIndex && idx !== s.chosenIndex) label.classList.add('dimmed');
+    } else {
+      label.addEventListener('click', ()=> onSelectAnswer(idx));
+    }
+    li.appendChild(label);
+    refs.answersListEl.appendChild(li);
+  });
+
+  refs.prevBtn.disabled = state.currentIndex === 0;
+  refs.nextBtn.disabled = state.currentIndex === state.quizQuestions.length - 1;
+
+  const allLocked = state.answersState.every(x=>x.locked);
+  refs.submitBtn.classList.toggle('hidden', !allLocked);
+
+  if(s.locked){
+    refs.explanationEl.classList.remove('hidden');
+    refs.explanationEl.textContent = q.explanation;
+  }
+
+  updateNavState();
+}
+
+/* ========== Answer selection (immediate feedback) ========== */
+function onSelectAnswer(idx){
+  const s = state.answersState[state.currentIndex];
+  if(s.locked) return;
+  s.chosenIndex = idx;
+  s.locked = true;
+
+  const labels = refs.answersListEl.querySelectorAll('.answer');
+  labels.forEach((lab, i) => {
+    lab.classList.remove('correct','wrong','dimmed');
+    if(i === s.correctIndex) lab.classList.add('correct');
+    if(i === s.chosenIndex && i !== s.correctIndex) lab.classList.add('wrong');
+    if(i !== s.correctIndex && i !== s.chosenIndex) lab.classList.add('dimmed');
+  });
+
+  const q = state.quizQuestions[state.currentIndex];
+  refs.explanationEl.textContent = q.explanation;
+  refs.explanationEl.classList.remove('hidden');
+
+  if(state.answersState.every(x => x.locked)) refs.submitBtn.classList.remove('hidden');
+
+  updateNavState();
+}
+
+/* ========== Timer ========== */
 function startTimer(){
   clearInterval(state.timerInterval);
   refs.timerEl.textContent = formatTime(state.timerSeconds);
@@ -205,112 +311,54 @@ function startTimer(){
     state.timerSeconds--;
     if(state.timerSeconds <= 0){ clearInterval(state.timerInterval); state.timerSeconds = 0; onTimeUp(); }
     refs.timerEl.textContent = formatTime(state.timerSeconds);
-  },1000);
+  }, 1000);
 }
 function onTimeUp(){ try{ alert('หมดเวลา — ระบบจะบันทึกและสรุปผลอัตโนมัติ'); }catch(e){} finalizeAndShowResult(); }
 
-/* ---------- render question ---------- */
-function renderQuestion(){
-  const q = state.quizQuestions[state.currentIndex];
-  const s = state.answersState[state.currentIndex];
-  refs.quizTitle.textContent = SUBJECTS[state.subjectKey].title;
-  refs.currentEl.textContent = state.currentIndex+1;
-  refs.totalEl.textContent = state.quizQuestions.length;
-  refs.qTextEl.textContent = `${state.currentIndex+1}. ${q.text}`;
-  refs.answersListEl.innerHTML = '';
-  refs.explanationEl.classList.add('hidden'); refs.explanationEl.textContent='';
-
-  s.shuffledChoices.forEach((choice, idx)=>{
-    const li=document.createElement('li');
-    const label=document.createElement('label');
-    label.className='answer'; label.dataset.index=idx; label.innerHTML=`<span class="label">${choice}</span>`;
-    if(s.locked){
-      if(idx===s.correctIndex) label.classList.add('correct');
-      if(s.chosenIndex===idx && idx!==s.correctIndex) label.classList.add('wrong');
-      if(idx!==s.correctIndex && idx!==s.chosenIndex) label.classList.add('dimmed');
-    } else {
-      label.addEventListener('click', ()=> onSelectAnswer(idx));
-    }
-    li.appendChild(label); refs.answersListEl.appendChild(li);
-  });
-
-  refs.prevBtn.disabled = state.currentIndex===0;
-  refs.nextBtn.disabled = state.currentIndex===state.quizQuestions.length-1;
-  const allLocked = state.answersState.every(x=>x.locked);
-  refs.submitBtn.classList.toggle('hidden', !allLocked);
-
-  if(s.locked){ refs.explanationEl.classList.remove('hidden'); refs.explanationEl.textContent = q.explanation; }
-}
-
-/* ---------- onSelectAnswer ---------- */
-function onSelectAnswer(idx){
-  const s = state.answersState[state.currentIndex];
-  if(s.locked) return;
-  s.chosenIndex = idx; s.locked = true;
-
-  const labels = refs.answersListEl.querySelectorAll('.answer');
-  labels.forEach((lab,i)=>{ lab.classList.remove('correct','wrong','dimmed'); if(i===s.correctIndex) lab.classList.add('correct'); if(i===s.chosenIndex && i!==s.correctIndex) lab.classList.add('wrong'); if(i!==s.correctIndex && i!==s.chosenIndex) lab.classList.add('dimmed'); });
-
-  const q = state.quizQuestions[state.currentIndex];
-  refs.explanationEl.textContent = q.explanation; refs.explanationEl.classList.remove('hidden');
-
-  if(state.answersState.every(x=>x.locked)) refs.submitBtn.classList.remove('hidden');
-}
-
-/* ---------- finalize and show result ---------- */
+/* ========== Finalize & result ========== */
 function finalizeAndShowResult(){
   clearInterval(state.timerInterval);
-  let correct=0;
-  const review = state.quizQuestions.map((q,i)=>{
+  let correct = 0;
+  const review = state.quizQuestions.map((q, i) => {
     const s = state.answersState[i];
     if(s.chosenIndex === s.correctIndex) correct++;
-    return { id:q.id, text:q.text, choices:s.shuffledChoices.slice(), chosenIndex:s.chosenIndex, correctIndex:s.correctIndex, explanation:q.explanation };
+    return { id: q.id, text: q.text, choices: s.shuffledChoices.slice(), chosenIndex: s.chosenIndex, correctIndex: s.correctIndex, explanation: q.explanation };
   });
+
   const total = state.quizQuestions.length;
   const percent = Math.round((correct/total)*100);
-  const record = { id:`r_${Date.now()}`, timestamp:new Date().toISOString(), subject:state.subjectKey, total, correct, percent, review };
+  const record = { id: `r_${Date.now()}`, timestamp: new Date().toISOString(), subject: state.subjectKey, total, correct, percent, review };
   saveResult(record);
 
   refs.scoreSummaryEl.innerHTML = `<p><strong>คะแนน:</strong> ${correct} / ${total} (${percent}%)</p>`;
   refs.answerReviewEl.innerHTML = '<h4>คำตอบแต่ละข้อ</h4>';
-  review.forEach((r,i)=>{ const div=document.createElement('div'); div.className='result-item'; div.innerHTML=`<div><strong>${i+1}. ${r.text}</strong></div>
-    <div>คำตอบของคุณ: <strong>${r.chosenIndex===null?'<em>ไม่ตอบ</em>':r.choices[r.chosenIndex]}</strong></div>
-    <div>เฉลย: <strong>${r.choices[r.correctIndex]}</strong></div>
-    <div style="margin-top:6px;color:#374151">${r.explanation}</div>`; refs.answerReviewEl.appendChild(div); });
+  review.forEach((r, i) => {
+    const div = document.createElement('div');
+    div.className = 'result-item';
+    div.innerHTML = `<div><strong>${i+1}. ${r.text}</strong></div>
+      <div>คำตอบของคุณ: <strong>${r.chosenIndex===null?'<em>ไม่ตอบ</em>':r.choices[r.chosenIndex]}</strong></div>
+      <div>เฉลย: <strong>${r.choices[r.correctIndex]}</strong></div>
+      <div style="margin-top:6px;color:#374151">${r.explanation}</div>`;
+    refs.answerReviewEl.appendChild(div);
+  });
 
   refs.resultArea.classList.remove('hidden');
   refs.questionPanel.classList.add('hidden');
+  if(refs.questionNav) refs.questionNav.classList.add('hidden');
   refs.submitBtn.classList.add('hidden');
+
   renderHistory();
 }
 
-/* ---------- handlers wiring ---------- */
+/* ========== Handlers wiring ========== */
 function wireHandlers(){
-  refs.prevBtn.addEventListener('click', ()=>{ if(state.currentIndex>0){ state.currentIndex--; renderQuestion(); }});
-  refs.nextBtn.addEventListener('click', ()=>{ if(state.currentIndex < state.quizQuestions.length-1){ state.currentIndex++; renderQuestion(); }});
+  refs.prevBtn.addEventListener('click', ()=>{ if(state.currentIndex > 0){ state.currentIndex--; renderQuestion(); }});
+  refs.nextBtn.addEventListener('click', ()=>{ if(state.currentIndex < state.quizQuestions.length - 1){ state.currentIndex++; renderQuestion(); }});
   refs.submitBtn.addEventListener('click', finalizeAndShowResult);
   refs.quitBtn.addEventListener('click', ()=>{ if(confirm('ต้องการยกเลิกการทำข้อสอบและกลับหน้าเลือกวิชาหรือไม่?')){ clearInterval(state.timerInterval); refs.quizArea.classList.add('hidden'); refs.startArea.classList.remove('hidden'); renderHistory(); }});
   refs.retakeBtn.addEventListener('click', ()=>{ if(!state.subjectKey) return; startTestForSubject(state.subjectKey); });
   refs.backHomeBtn.addEventListener('click', ()=>{ clearInterval(state.timerInterval); refs.quizArea.classList.add('hidden'); refs.startArea.classList.remove('hidden'); renderHistory(); });
-  refs.clearHistoryBtn.addEventListener('click', ()=>{ if(confirm('ล้างประวัติผลการทดสอบจาก localStorage?')){ localStorage.removeItem(STORAGE_KEY); renderHistory(); }});
+  if(refs.clearHistoryBtn) refs.clearHistoryBtn.addEventListener('click', ()=>{ if(confirm('ล้างประวัติผลการทดสอบจาก localStorage?')){ localStorage.removeItem(STORAGE_KEY); renderHistory(); }});
 }
 
-/* ---------- start helper (used by card button and retake) ---------- */
-function startTestForSubject(subjectKey){
-  state.subjectKey = subjectKey;
-  const selected = weightedSample(QUESTION_POOL, NUM_QUESTIONS_PER_TEST, subjectKey);
-  state.quizQuestions = selected.map(q=>({ ...q }));
-  state.currentIndex = 0;
-  state.timerSeconds = DEFAULT_TIME_SECONDS;
-  state.answersState = state.quizQuestions.map(q=>{ const base=q.choices.map((c,i)=>({text:c,originalIndex:i})); const shuffled=shuffleArray(base); const correctShuffled=shuffled.findIndex(s=>s.originalIndex===q.correctIndex); return { chosenIndex:null, correctIndex:correctShuffled, shuffledChoices:shuffled.map(s=>s.text), locked:false }; });
-  refs.startArea.classList.add('hidden');
-  refs.quizArea.classList.remove('hidden');
-  refs.questionPanel.classList.remove('hidden');
-  refs.resultArea.classList.add('hidden');
-  refs.timerEl.textContent = formatTime(state.timerSeconds);
-  renderQuestion();
-  startTimer();
-}
-
-/* ---------- expose numeric constant used ---------- */
-
+/* ========== End of file ========== */
