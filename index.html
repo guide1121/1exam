@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Quiz Platform (Multiple Subjects)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="site-header">
+      <div class="brand">
+        <div class="logo">Q</div>
+        <div>
+          <h1>Quiz Platform</h1>
+          <p class="subtitle">เลือกวิชาเพื่อเริ่มทำข้อสอบ — ชุดละ 15 ข้อ · เวลา 15 นาที</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- หน้าแรก: แสดงเฉพาะส่วนนี้ตอนเริ่มต้น -->
+    <section id="subject-selection" class="card">
+      <h2 class="section-title">เลือกวิชา</h2>
+      <div id="subjects" class="subjects-grid"></div>
+
+      <div class="past-results card quiet">
+        <h3>ผลการทำข้อสอบล่าสุด</h3>
+        <ul id="history-list"></ul>
+        <div class="history-actions">
+          <button id="clear-history" class="control-btn">ล้างประวัติ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- โซนข้อสอบทั้งหมด เริ่มต้นถูกซ่อน -->
+    <section id="quiz-area" class="card hidden" aria-hidden="true">
+      <div class="top-row">
+        <div id="quiz-meta">
+          <h2 id="quiz-title">Subject</h2>
+          <div id="quiz-info">ข้อ <span id="current">0</span>/<span id="total">0</span></div>
+        </div>
+        <div id="timer" class="timer">15:00</div>
+      </div>
+
+      <!-- Question display -->
+      <div id="question-panel" class="question-panel hidden">
+        <div id="question-box" class="question-box">
+          <p id="question-text"></p>
+          <ul id="answers-list" class="answers-list" role="list"></ul>
+          <div id="explanation" class="explanation hidden"></div>
+        </div>
+
+        <div class="quiz-controls">
+          <button id="prev-btn" class="control-btn" disabled>ก่อนหน้า</button>
+          <button id="next-btn" class="control-btn" disabled>ถัดไป</button>
+          <button id="submit-btn" class="control-btn primary large hidden">ส่งข้อสอบ</button>
+          <button id="quit-btn" class="control-btn">ยกเลิกกลับหน้าเลือกวิชา</button>
+        </div>
+      </div>
+
+      <div id="result-area" class="result-area hidden">
+        <h3>สรุปผลการทดสอบ</h3>
+        <div id="score-summary" class="result-card"></div>
+        <div id="answer-review"></div>
+        <div class="result-actions">
+          <button id="retake-btn" class="control-btn">ทำอีกครั้ง (สุ่มใหม่)</button>
+          <button id="back-home-btn" class="control-btn">กลับหน้าเลือกวิชา</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p class="muted">Prompt By Cristiano Ronaldo</p>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
